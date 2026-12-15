@@ -4,6 +4,23 @@ As mudanças relevantes dos pacotes `Brymen.Dmm` e `Brymen.Dmm.Extensions.Hostin
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e a versão é a do
 [`Directory.Build.props`](Directory.Build.props), a mesma para os pacotes e para a API.
 
+## 0.3.2 - 2026-12-15
+
+### Adicionado
+
+- **API num único executável, com o painel dentro.** Com `-p:EmbedPanel=true`, junto com o `PublishSingleFile`, o
+  `wwwroot` e o `appsettings.json` vão como recursos do assembly, e a API os usa quando a pasta de trabalho não tem os
+  seus: o `Brymen.Dmm.Api.exe` funciona sozinho, copiado para qualquer pasta, e cria o `data` ao lado. Um
+  `appsettings.json` ao lado do executável, as variáveis de ambiente e a linha de comando continuam valendo por cima.
+  Nesse modo o painel sai sem a compressão do `MapStaticAssets`. Sem a opção nada muda (`deploy/publish.*`,
+  `Dockerfile`). O release do GitHub traz o executável para `win-x64`, publicado com:
+
+  ```
+  dotnet publish src/Brymen.Dmm.Api -c Release -r win-x64 --self-contained true -p:PublishTrimmed=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EmbedPanel=true -p:DebugType=none
+  ```
+
+- Sem mudança no código dos pacotes `Brymen.Dmm` e `Brymen.Dmm.Extensions.Hosting`: a 0.3.2 deles é igual à 0.3.1.
+
 ## 0.3.1 - 2026-11-13
 
 ### Mudado

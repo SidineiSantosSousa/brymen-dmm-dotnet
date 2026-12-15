@@ -33,6 +33,16 @@
   </ItemGroup>
 
   <!--
+    Um único executável, com o painel e o appsettings.json dentro (-p:EmbedPanel=true, junto com o PublishSingleFile):
+    o SDK Web publica o wwwroot ao lado do executável, fora do pacote. Com a opção, os arquivos viram recursos do
+    assembly, e o Program.cs os usa quando a pasta de trabalho não tem wwwroot nem appsettings.json.
+  -->
+  <ItemGroup Condition="'$(EmbedPanel)' == 'true'">
+    <EmbeddedResource Include="wwwroot\**" LogicalName="wwwroot/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
+    <EmbeddedResource Include="appsettings.json" LogicalName="appsettings.json" />
+  </ItemGroup>
+
+  <!--
     Publish self-contained (deploy/publish.*, Dockerfile) com o runtime 10.0.13, baixado do NuGet como runtime pack,
     quando o SDK traz um mais antigo: o ASP.NET Core 10.0.12 do SDK 10.0.401 tem o Microsoft.AspNetCore.SignalR.Common
     com o aviso GHSA-334f-vvp4-7g6p. Com um SDK mais novo, vale o runtime dele. Só no self-contained: num build

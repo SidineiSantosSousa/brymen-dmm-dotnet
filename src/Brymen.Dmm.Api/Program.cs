@@ -8,9 +8,21 @@ using Brymen.Dmm.Api.Hubs;
 using Brymen.Dmm.Api.Logger;
 using Brymen.Dmm.Api.Security;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Publicação num único executável (-p:EmbedPanel=true): o painel e o appsettings.json vão como recursos do assembly e
+// só valem quando a pasta de trabalho não tem os seus. O DataDirectory continua em <pasta de trabalho>/data.
+var assembly = typeof(Program).Assembly;
+if (!File.Exists(Path.Combine(builder.Environment.ContentRootPath, "appsettings.json"))
+    && assembly.GetManifestResourceStream("appsettings.json") is { } embeddedSettings)
+{
+    // Na posição 0, a de menor prioridade: variáveis de ambiente e a linha de comando continuam valendo por cima.
+    builder.Configuration.Sources.Insert(0, new JsonStreamConfigurationSource { Stream = embeddedSettings });
+}
 
 // Sob systemd: Type=notify, logs no journal e encerramento limpo; fora dele não faz nada.
 builder.Host.UseSystemd();
@@ -55,7 +67,22 @@ if (app.Services.GetRequiredService<IOptions<CorsSettings>>().Value.AllowedOrigi
 
 // Painel do wwwroot pelo manifesto Brymen.Dmm.Api.staticwebassets.endpoints.json do build e do publish: serve os .gz e
 // .br gerados pelo SDK conforme o Accept-Encoding, com ETag (o UseStaticFiles não os negociava).
-app.MapStaticAssets();
+if (!Directory.Exists(app.Environment.WebRootPath) && assembly.GetManifestResourceInfo("wwwroot/index.html") is not null)
+{
+    // Sem wwwroot em disco: o painel sai dos recursos do assembly, sem o manifesto nem a compressão do MapStaticAssets.
+    var contentTypes = new FileExtensionContentTypeProvider();
+    app.MapGet("/{**path}", (string? path) =>
+    {
+        string name = "wwwroot/" + (string.IsNullOrEmpty(path) ? "index.html" : path);
+        return assembly.GetManifestResourceStream(name) is { } stream
+            ? Results.Stream(stream, contentTypes.TryGetContentType(name, out var type) ? type : "application/octet-stream")
+            : Results.NotFound();
+    }).ExcludeFromDescription();
+}
+else
+{
+    app.MapStaticAssets();
+}
 app.MapOpenApi();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
